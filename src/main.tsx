@@ -331,6 +331,16 @@ function HostApp({ code }: { code: string }) {
   )
   const ctx = usePlayCtx(`host-${code}`, pub, room.hostPlayerId, sendLocal)
   useWakeLock()
+  // 진행자도 참가 중이면, 직접 플레이하는 동안에는 내 게임 화면을 위로 올리고 진행 버튼은 아래로 내린다.
+  // (연타 중에 "끝내기" 버튼을 잘못 누르거나, 게임 버튼이 화면 밖에 있는 일을 막기 위해)
+  const g = room.game
+  const phase = g ? ('phase' in g ? g.phase : '') : ''
+  const playing =
+    !!room.hostPlayerId && room.view === 'game' && !!g && !g.intro && phase !== 'review'
+  const playKey = playing ? `${g?.id}:${phase}` : ''
+  useEffect(() => {
+    if (playKey) window.scrollTo({ top: 0 })
+  }, [playKey])
   if (superseded) {
     return (
       <Shell>
@@ -352,8 +362,21 @@ function HostApp({ code }: { code: string }) {
         <span>진행자 · 방 {code}</span>
         <span className="ml-auto">{connected ? '연결됨' : '연결 중…'}</span>
       </div>
-      <HostPanel room={room} pub={pub} mutate={mutate} addBots={allowBots ? addBots : undefined} />
-      {room.view !== 'lobby' && (
+      {playing ? (
+        <>
+          <MeBar state={pub} meId={room.hostPlayerId!} />
+          {ctx && <PartyView ctx={ctx} />}
+          <div className="my-5 flex items-center gap-3 text-sm text-ink/70">
+            <span className="h-0.5 flex-1 bg-ink/20" />
+            진행 버튼
+            <span className="h-0.5 flex-1 bg-ink/20" />
+          </div>
+          <HostPanel room={room} pub={pub} mutate={mutate} addBots={allowBots ? addBots : undefined} />
+        </>
+      ) : (
+        <HostPanel room={room} pub={pub} mutate={mutate} addBots={allowBots ? addBots : undefined} />
+      )}
+      {!playing && room.view !== 'lobby' && (
         <>
           <div className="my-5 flex items-center gap-3 text-sm text-ink/70">
             <span className="h-0.5 flex-1 bg-ink/20" />

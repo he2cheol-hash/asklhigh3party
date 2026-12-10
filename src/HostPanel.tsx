@@ -399,11 +399,20 @@ function GameControls({ room, pub, mutate }: { room: Room; pub: PublicState; mut
   const got = pg && 'submitted' in pg ? online.filter((p) => pg.submitted.includes(p.id)).length : 0
   const count = `${got}/${online.length}명`
   const allIn = online.length > 0 && got >= online.length
+  // 진행자도 참가 중인데 아직 안 냈으면 마감 전에 한 번 물어본다
+  const hostAnswered = !room.hostPlayerId || !pg || !('submitted' in pg) || pg.submitted.includes(room.hostPlayerId) || room.hostPlayerId === author
   const info = GAMES[g.kind]
   const [again, setAgain] = useState(false)
   const isResult = (g.kind === 'anon' && g.phase === 'done') || (g.kind !== 'anon' && g.phase === 'result')
-  const close = (label: string) => (
-    <button className={`btn btn-pink w-full ${allIn ? 'pulse-ring' : ''}`} onClick={() => mutate((r) => toResult(r))}>
+  const close = (label: string, confirmText?: string) => (
+    <button
+      className={`btn btn-pink w-full ${allIn ? 'pulse-ring' : ''}`}
+      onClick={() => {
+        if (confirmText && !window.confirm(confirmText)) return
+        if (!confirmText && !hostAnswered && !window.confirm('진행자님은 아직 답을 안 냈어요. 그래도 마감할까요?')) return
+        mutate((r) => toResult(r))
+      }}
+    >
       {label}
     </button>
   )
@@ -421,7 +430,7 @@ function GameControls({ room, pub, mutate }: { room: Room; pub: PublicState; mut
     switch (g.kind) {
       case 'speed':
       case 'race':
-        body = close('지금 끝내고 결과 보기')
+        body = close('지금 끝내고 결과 보기', '아직 하는 중이에요. 지금 바로 끝내고 결과를 볼까요?')
         break
       case 'telepathy':
       case 'nunchi':
@@ -431,7 +440,7 @@ function GameControls({ room, pub, mutate }: { room: Room; pub: PublicState; mut
         body = close(allIn ? `모두 투표 · 결과 공개 (${count})` : `투표 마감하고 공개 (${count} 투표)`)
         break
       case 'anon':
-        body = <AnonControls room={room} mutate={mutate} count={count} allIn={allIn} />
+        body = <AnonControls room={room} mutate={mutate} count={count} allIn={allIn} hostAnswered={hostAnswered} />
         break
     }
   } else if (again) {
@@ -497,14 +506,21 @@ function MergeTool({ room, mutate }: { room: Room; mutate: Mutate }) {
   )
 }
 
-function AnonControls({ room, mutate, count: submittedCount, allIn }: { room: Room; mutate: Mutate; count: string; allIn: boolean }) {
+function AnonControls({ room, mutate, count: submittedCount, allIn, hostAnswered }: { room: Room; mutate: Mutate; count: string; allIn: boolean; hostAnswered: boolean }) {
   const g = room.game
   const [count, setCount] = useState(7)
   if (!g || g.kind !== 'anon') return null
   if (g.phase === 'write') {
     const n = Object.keys(g.answers).length
     return (
-      <button className="btn btn-pink w-full" disabled={n === 0} onClick={() => mutate((r) => anonNext(r))}>
+      <button
+        className="btn btn-pink w-full"
+        disabled={n === 0}
+        onClick={() => {
+          if (!hostAnswered && !window.confirm('진행자님은 아직 답을 안 썼어요. 그래도 마감할까요?')) return
+          mutate((r) => anonNext(r))
+        }}
+      >
         답변 마감 ({submittedCount} 제출)
       </button>
     )
@@ -553,7 +569,13 @@ function AnonControls({ room, mutate, count: submittedCount, allIn }: { room: Ro
   }
   if (g.phase === 'guess') {
     return (
-      <button className={`btn btn-pink w-full ${allIn ? 'pulse-ring' : ''}`} onClick={() => mutate((r) => anonNext(r))}>
+      <button
+        className={`btn btn-pink w-full ${allIn ? 'pulse-ring' : ''}`}
+        onClick={() => {
+          if (!hostAnswered && !window.confirm('진행자님은 아직 투표를 안 했어요. 그래도 정답을 공개할까요?')) return
+          mutate((r) => anonNext(r))
+        }}
+      >
         {allIn ? `모두 투표 · 정답 공개 (${submittedCount})` : `정답 공개 (${submittedCount} 투표)`}
       </button>
     )
