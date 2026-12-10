@@ -19,7 +19,7 @@ export function keyOf(g: PublicGame): string {
 
 type G<K extends PublicGame['kind']> = Extract<PublicGame, { kind: K }>
 
-function teamColor(state: PublicState, id: string): string | undefined {
+export function teamColor(state: PublicState, id: string): string | undefined {
   const t = playerOf(state, id)?.team
   return t == null ? undefined : TEAMS[t].color
 }
@@ -34,7 +34,7 @@ function Spectating({ state, ids, text }: { state: PublicState; ids: string[]; t
 }
 
 /** 결과 목록: 위에서부터 순위 */
-function RankList({ state, rows, meId, fmt }: { state: PublicState; rows: { id: string; value: number | null }[]; meId: string | null; fmt: (v: number | null) => string }) {
+export function RankList({ state, rows, meId, fmt }: { state: PublicState; rows: { id: string; value: number | null }[]; meId: string | null; fmt: (v: number | null) => string }) {
   return (
     <ol className="space-y-1.5">
       {rows.map((r) => {
@@ -627,7 +627,7 @@ function RaceTrack({ state, g, meId }: { state: PublicState; g: G<'race'>; meId:
   )
 }
 
-function RankBadge({ rank }: { rank: number }) {
+export function RankBadge({ rank }: { rank: number }) {
   const bg = rank === 1 ? 'bg-gold' : rank === 2 ? 'bg-[#d9dde6]' : rank === 3 ? 'bg-[#f0a46b]' : 'bg-white'
   return <span className={`font-display inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-ink text-base ${bg}`}>{rank}</span>
 }

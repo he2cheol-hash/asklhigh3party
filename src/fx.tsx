@@ -38,6 +38,12 @@ function outcomeOf(g: PublicGame, state: PublicState, meId: string | null): Outc
       const rank = better + 1
       return rank === 1 ? { text: '1등!', tone: 'win' } : rank <= 3 ? { text: `${rank}등!`, tone: 'good' } : null
     }
+    case 'memory':
+    case 'order': {
+      if (!(meId in g.finish)) return (g.progress[meId] ?? 0) > 0 ? { text: '시간 종료!', tone: 'lose' } : null
+      const rank = Object.values(g.finish).filter((v) => v < g.finish[meId]).length + 1
+      return rank === 1 ? { text: '1등!', tone: 'win' } : rank <= 3 ? { text: `${rank}등!`, tone: 'good' } : { text: '완주!', tone: 'good' }
+    }
     case 'nunchi': {
       const picks = g.picks ?? {}
       if (!(meId in picks)) return null

@@ -1,4 +1,5 @@
 import { TEAMS, GAMES } from './content'
+import { PuzzleView } from './puzzles'
 import { AnonView, NunchiView, RaceView, SpeedView, TelepathyView, WhoView, type PlayCtx } from './games'
 import type { PublicState } from './types'
 import { RuleCard, ScoreGuide } from './rules'
@@ -54,6 +55,9 @@ function GameSwitch({ ctx }: { ctx: PlayCtx }) {
         return <AnonView ctx={ctx} g={g} />
       case 'race':
         return <RaceView ctx={ctx} g={g} />
+      case 'memory':
+      case 'order':
+        return <PuzzleView ctx={ctx} g={g} />
     }
   }
   return null

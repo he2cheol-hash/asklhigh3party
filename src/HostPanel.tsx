@@ -34,6 +34,8 @@ const GAME_BG: Record<GameKind, string> = {
   who: 'bg-[#fff1c2]',
   anon: 'bg-[#e8e2ff]',
   race: 'bg-[#dcf7e3]',
+  memory: 'bg-[#ffe9c7]',
+  order: 'bg-[#e0f0ff]',
 }
 
 export function HostPanel({ room, pub, mutate, addBots }: { room: Room; pub: PublicState; mutate: Mutate; addBots?: (n: number) => void }) {
@@ -351,6 +353,20 @@ function Launcher({ kind, room, mutate, teamMode, again }: { kind: GameKind; roo
       </div>
     )
   }
+  if (kind === 'memory') {
+    return (
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn btn-primary flex-col gap-0.5 py-3" onClick={() => start({ theme: 'easy' })}>
+          <span className="text-2xl leading-none">🍎🚗⚽</span>
+          쉬움
+        </button>
+        <button className="btn btn-primary flex-col gap-0.5 py-3" onClick={() => start({ theme: 'hard' })}>
+          <span className="text-2xl leading-none">😀😃😄</span>
+          어려움
+        </button>
+      </div>
+    )
+  }
   if (QUESTION_SETS[kind]) return <QuestionPicker kind={kind} room={room} onStart={(question) => start({ question })} />
   return (
     <button className="btn btn-primary w-full" onClick={() => start()}>
@@ -435,6 +451,10 @@ function GameControls({ room, pub, mutate }: { room: Room; pub: PublicState; mut
     )
   } else if (!isResult) {
     switch (g.kind) {
+      case 'memory':
+      case 'order':
+        body = close(`지금 끝내고 결과 보기 (완주 ${count})`, '아직 하는 중이에요. 지금 바로 끝내고 결과를 볼까요?')
+        break
       case 'speed':
       case 'race':
         body = close('지금 끝내고 결과 보기', '아직 하는 중이에요. 지금 바로 끝내고 결과를 볼까요?')
@@ -455,7 +475,7 @@ function GameControls({ room, pub, mutate }: { room: Room; pub: PublicState; mut
   } else {
     body = (
       <div className="grid grid-cols-2 gap-2">
-        <button className="btn btn-primary" onClick={() => (g.kind === 'nunchi' || g.kind === 'race' ? safe((r) => startGame(r, g.kind, { teamMode: g.teamMode, skipIntro: true })) : setAgain(true))}>
+        <button className="btn btn-primary" onClick={() => (g.kind === 'nunchi' || g.kind === 'race' || g.kind === 'order' ? safe((r) => startGame(r, g.kind, { teamMode: g.teamMode, skipIntro: true })) : setAgain(true))}>
           한 판 더
         </button>
         <button className="btn btn-ghost" onClick={() => mutate((r) => setView(r, 'lobby'))}>
@@ -516,6 +536,8 @@ function MergeTool({ room, mutate }: { room: Room; mutate: Mutate }) {
 function AnonControls({ room, mutate, count: submittedCount, allIn, hostAnswered }: { room: Room; mutate: Mutate; count: string; allIn: boolean; hostAnswered: boolean }) {
   const g = room.game
   const [count, setCount] = useState(7)
+  // 진행 화면을 다 같이 보는 경우(아이패드·TV)를 위해, 답변 목록은 진행자가 열어야만 보인다
+  const [peek, setPeek] = useState(false)
   if (!g || g.kind !== 'anon') return null
   if (g.phase === 'write') {
     const n = Object.keys(g.answers).length
@@ -538,7 +560,22 @@ function AnonControls({ room, mutate, count: submittedCount, allIn, hostAnswered
     const visible = entries.filter(([a]) => !g.hidden.includes(a) && !dup.has(a)).length
     return (
       <div className="space-y-2">
-        <p className="text-sm text-ink/80">공개하기 곤란한 답변은 눌러서 빼 주세요. (이름은 안 보여요)</p>
+        {!peek ? (
+          <div className="rounded-2xl border-2 border-dashed border-ink/40 p-3 text-center">
+            <p className="font-display text-lg">답변 {entries.length}개가 모였어요</p>
+            <p className="mt-1 text-sm text-ink/75">화면을 다 같이 보고 있다면, 진행자만 보이게 들고 확인하세요. 안 보고 바로 시작해도 돼요.</p>
+            <button className="btn btn-ghost mt-2 w-full py-2 text-base" onClick={() => setPeek(true)}>
+              🙈 곤란한 답변 거르기 (진행자만 보기)
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-2">
+              <p className="flex-1 text-sm text-ink/80">공개하기 곤란한 답변은 눌러서 빼 주세요. (이름은 안 보여요)</p>
+              <button className="btn btn-ghost shrink-0 px-3 py-1 text-sm" onClick={() => setPeek(false)}>
+                가리기
+              </button>
+            </div>
         <div className="max-h-72 space-y-1.5 overflow-y-auto">
           {entries.map(([author, text]) => {
             const hidden = g.hidden.includes(author)
@@ -560,6 +597,8 @@ function AnonControls({ room, mutate, count: submittedCount, allIn, hostAnswered
             )
           })}
         </div>
+          </>
+        )}
         <div className="flex items-center gap-2">
           <span className="shrink-0 text-sm whitespace-nowrap text-ink/80">공개할 개수</span>
           {[5, 7, 10].map((c) => (

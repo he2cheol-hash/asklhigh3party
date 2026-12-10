@@ -4,13 +4,16 @@ import type {
   Awards,
   Game,
   GameKind,
+  MemoryTheme,
   Player,
   PublicGame,
   PublicState,
   Room,
   TeamCount,
+  PuzzleGame,
   TelepathyGame,
 } from './types'
+import { MEMORY_PAIRS, MEMORY_PEEK_SEC, newSeed, ORDER_COUNT, PUZZLE_LIMIT_SEC } from './puzzle'
 
 export const ONLINE_MS = 25_000
 export const RACE_GOAL = 70
@@ -199,6 +202,39 @@ function anonAwards(room: Room, g: AnonGame): Awards {
   return { ind, team: teamAwards(room, teamValues, true), teamValues }
 }
 
+export function puzzleTotal(g: { kind: 'memory' | 'order' }): number {
+  return g.kind === 'memory' ? MEMORY_PAIRS : ORDER_COUNT
+}
+
+/** 정렬용 값: 다 끝낸 사람은 빠를수록, 못 끝낸 사람은 많이 맞힐수록 높다 */
+export function puzzleValue(g: { progress: Record<string, number>; finish: Record<string, number> }, id: string): number {
+  return id in g.finish ? 1e9 - g.finish[id] : (g.progress[id] ?? 0)
+}
+
+function puzzleAwards(room: Room, g: PuzzleGame): Awards {
+  const ids = [...new Set([...Object.keys(g.progress), ...Object.keys(g.finish)])].filter((id) => (g.progress[id] ?? 0) > 0 || id in g.finish)
+  const ind = individualTop(
+    ids.map((key) => ({ key, value: puzzleValue(g, key) })),
+    true,
+  )
+  if (room.teamCount === 0) return { ind, team: [] }
+  // 팀: 완주하면 1 + 남은 시간 비율, 못 끝냈으면 진행 비율 — 팀원 평균
+  const total = puzzleTotal(g)
+  const limit = g.limitSec * 1000
+  const teamValues = teamAverage(room, (p) => {
+    if (p.id in g.finish) return 1 + Math.max(0, 1 - g.finish[p.id] / limit)
+    if (p.id in g.progress) return (g.progress[p.id] ?? 0) / total
+    return undefined
+  })
+  return { ind, team: teamAwards(room, teamValues, true), teamValues }
+}
+
+/** 게임이 끝나는 시각: 카운트다운 3초 + 외우는 시간 + 제한 시간 + 여유 3초 */
+export function puzzleDeadline(g: PuzzleGame): number {
+  const peek = g.kind === 'memory' ? g.peekSec : 0
+  return g.startedAt + (3 + peek + g.limitSec + 3) * 1000
+}
+
 export function raceProgress(room: Room, g: Extract<Game, { kind: 'race' }>): { lanes: { key: string; value: number }[] } {
   if (room.teamCount === 0) {
     return { lanes: room.players.map((p) => ({ key: p.id, value: (g.taps[p.id] ?? 0) / g.goal })) }
@@ -276,6 +312,12 @@ export function toResult(room: Room) {
     case 'anon':
       anonNext(room)
       break
+    case 'memory':
+    case 'order':
+      if (g.phase !== 'play') return
+      g.phase = 'result'
+      g.awards = puzzleAwards(R, g)
+      break
   }
 }
 
@@ -350,6 +392,7 @@ export interface StartOptions {
   /** "한 판 더"처럼 규칙을 이미 본 경우 소개 화면 없이 바로 시작 */
   skipIntro?: boolean
   question?: string
+  theme?: MemoryTheme
 }
 
 export function startGame(room: Room, kind: GameKind, opts: StartOptions = {}, now = Date.now()) {
@@ -378,6 +421,14 @@ export function startGame(room: Room, kind: GameKind, opts: StartOptions = {}, n
     case 'race':
       game = { kind, id, teamMode, phase: 'play', goal: RACE_GOAL, startedAt: now, taps: {}, winner: null }
       break
+    case 'memory': {
+      const theme = opts.theme ?? 'easy'
+      game = { kind, id, teamMode, phase: 'play', seed: newSeed(), theme, peekSec: MEMORY_PEEK_SEC[theme], startedAt: now, limitSec: PUZZLE_LIMIT_SEC, progress: {}, finish: {} }
+      break
+    }
+    case 'order':
+      game = { kind, id, teamMode, phase: 'play', seed: newSeed(), startedAt: now, limitSec: PUZZLE_LIMIT_SEC, progress: {}, finish: {} }
+      break
   }
   game.intro = !opts.skipIntro
   room.game = game
@@ -389,7 +440,7 @@ export function beginGame(room: Room, now = Date.now()) {
   const g = room.game
   if (!g || !g.intro) return
   g.intro = false
-  if (g.kind === 'race') g.startedAt = now
+  if (g.kind === 'race' || g.kind === 'memory' || g.kind === 'order') g.startedAt = now
 }
 
 export function setView(room: Room, view: Room['view']) {
@@ -484,6 +535,15 @@ export function handleAction(room: Room, a: Action, now = Date.now()): boolean {
   const g = room.game
   if (!g || g.id !== a.gameId || g.intro) return !wasOnline
 
+  if (a.t === 'taps' && (g.kind === 'memory' || g.kind === 'order')) {
+    // 진행 상황 (맞힌 쌍 / 없앤 숫자): 늘어나는 쪽만 받는다
+    if (g.phase !== 'play' || p.id in g.finish) return false
+    const count = Math.min(puzzleTotal(g), Math.max(0, Math.floor(Number(a.count) || 0)))
+    if (count <= (g.progress[p.id] ?? 0)) return false
+    g.progress[p.id] = count
+    return true
+  }
+
   if (a.t === 'taps') {
     if (g.kind !== 'race' || g.phase !== 'play') return false
     const count = Math.max(0, Math.floor(Number(a.count) || 0))
@@ -502,6 +562,18 @@ export function handleAction(room: Room, a: Action, now = Date.now()): boolean {
       // 연타는 사람이 낼 수 있는 속도(초당 25번)까지만 인정
       if (g.sub === 'tap' && g.results[p.id] != null) g.results[p.id] = Math.min(g.results[p.id]!, g.seconds * 25)
       break
+    case 'memory':
+    case 'order': {
+      // 다 끝냈다는 신호: 각자 폰에서 잰 기록(ms). 사람이 불가능할 만큼 빠른 기록은 받지 않는다
+      if (g.phase !== 'play' || p.id in g.finish) return false
+      const ms = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : -1
+      if (ms < (g.kind === 'memory' ? 4000 : 2500) || ms > g.limitSec * 1000 + 5000) return false
+      g.finish[p.id] = ms
+      g.progress[p.id] = puzzleTotal(g)
+      const ids = activeIds(room, now)
+      if (ids.length && ids.every((id) => id in g.finish)) toResult(room)
+      return true
+    }
     case 'telepathy': {
       const text = typeof v === 'string' ? v.trim().slice(0, 20) : ''
       if (g.phase !== 'answer' || !text) return false
@@ -557,6 +629,10 @@ export function autoAdvance(room: Room, now = Date.now()) {
     case 'speed':
       if (g.phase === 'play' && all(g.results)) toResult(room)
       break
+    case 'memory':
+    case 'order':
+      if (g.phase === 'play' && !g.intro && (all(g.finish) || now > puzzleDeadline(g))) toResult(room)
+      break
     // 이심전심·눈치게임·우리 중에 누구·익명 답변은 진행자가 공개 버튼을 누른다 (긴장감)
   }
 }
@@ -609,6 +685,18 @@ function publicGame(g: Game): PublicGame {
     }
     case 'race':
       return { kind: g.kind, id: g.id, team: g.teamMode, intro: g.intro, phase: g.phase, goal: g.goal, taps: g.taps, winner: g.winner, ...(g.phase === 'result' ? { awards: g.awards } : {}) }
+    case 'memory':
+      return {
+        kind: g.kind, id: g.id, team: g.teamMode, intro: g.intro, phase: g.phase, seed: g.seed, theme: g.theme, peekSec: g.peekSec, limitSec: g.limitSec,
+        progress: g.progress, finish: g.finish, submitted: Object.keys(g.finish),
+        ...(g.phase === 'result' ? { awards: g.awards } : {}),
+      }
+    case 'order':
+      return {
+        kind: g.kind, id: g.id, team: g.teamMode, intro: g.intro, phase: g.phase, seed: g.seed, limitSec: g.limitSec,
+        progress: g.progress, finish: g.finish, submitted: Object.keys(g.finish),
+        ...(g.phase === 'result' ? { awards: g.awards } : {}),
+      }
   }
 }
 

@@ -1,7 +1,8 @@
 export type Role = 'student' | 'teacher'
 export type TeamCount = 0 | 2 | 3
 export type View = 'lobby' | 'game' | 'scores' | 'awards'
-export type GameKind = 'speed' | 'telepathy' | 'nunchi' | 'who' | 'anon' | 'race'
+export type GameKind = 'speed' | 'telepathy' | 'nunchi' | 'who' | 'anon' | 'race' | 'memory' | 'order'
+export type MemoryTheme = 'easy' | 'hard'
 
 export interface Player {
   id: string
@@ -87,7 +88,32 @@ export interface RaceGame extends Base {
   winner: string | null
 }
 
-export type Game = SpeedGame | TelepathyGame | NunchiGame | WhoGame | AnonGame | RaceGame
+/** 같은 그림 찾기 · 숫자 순서대로: 각자 자기 판을 풀고, 먼저 끝낸 순서로 순위 */
+interface PuzzleBase extends Base {
+  phase: 'play' | 'result'
+  /** 모든 폰이 같은 배치를 만들기 위한 값 */
+  seed: number
+  startedAt: number
+  limitSec: number
+  /** 맞힌 쌍 수 / 없앤 숫자 수 */
+  progress: Record<string, number>
+  /** 다 끝낸 사람의 기록 (ms, 각자 폰에서 잰 시간) */
+  finish: Record<string, number>
+}
+
+export interface MemoryGame extends PuzzleBase {
+  kind: 'memory'
+  theme: MemoryTheme
+  peekSec: number
+}
+
+export interface OrderGame extends PuzzleBase {
+  kind: 'order'
+}
+
+export type PuzzleGame = MemoryGame | OrderGame
+
+export type Game = SpeedGame | TelepathyGame | NunchiGame | WhoGame | AnonGame | RaceGame | MemoryGame | OrderGame
 
 export interface Room {
   code: string
@@ -137,6 +163,8 @@ export type PublicGame = (
       awards?: Awards
     }
   | { kind: 'race'; id: string; phase: 'play' | 'result'; goal: number; taps: Record<string, number>; winner: string | null; awards?: Awards }
+  | { kind: 'memory'; id: string; phase: 'play' | 'result'; seed: number; theme: MemoryTheme; peekSec: number; limitSec: number; progress: Record<string, number>; finish: Record<string, number>; submitted: string[]; awards?: Awards }
+  | { kind: 'order'; id: string; phase: 'play' | 'result'; seed: number; limitSec: number; progress: Record<string, number>; finish: Record<string, number>; submitted: string[]; awards?: Awards }
 ) & { team: boolean; intro?: boolean }
 
 export interface PublicState {

@@ -134,6 +134,21 @@ function botStep(r: Room): boolean {
       }
       continue
     }
+    if (g.kind === 'memory' || g.kind === 'order') {
+      const playAt = g.startedAt + (3 + (g.kind === 'memory' ? g.peekSec : 0)) * 1000
+      if (g.phase !== 'play' || now < playAt || b.id in g.finish) continue
+      const total = g.kind === 'memory' ? 12 : 25
+      const cur = g.progress[b.id] ?? 0
+      const speed = g.kind === 'memory' ? 0.15 : 0.45
+      if (Math.random() > speed) continue
+      const next = Math.min(total, cur + 1)
+      if (next >= total) {
+        changed = handleAction(r, { t: 'submit', id: b.id, gameId: g.id, key: submitKey(g), value: now - playAt }, now) || changed
+      } else {
+        changed = handleAction(r, { t: 'taps', id: b.id, gameId: g.id, count: next }, now) || changed
+      }
+      continue
+    }
     if (Math.random() > 0.25) continue
     const others = r.players.filter((p) => p.id !== b.id)
     let value: unknown = undefined

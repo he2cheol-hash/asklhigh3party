@@ -20,7 +20,7 @@ export function ruleOf(g: PublicGame, state: PublicState): Rule {
             team: teamOn ? '팀원들의 평균 터치 수로 겨뤄요.' : undefined,
           }
         : {
-            lines: ['진행자가 시작하면 3, 2, 1 카운트다운이 나와요.', '빨간 화면이 초록색으로 바뀌는 순간 터치!', '초록색이 되기 전에 누르면 부정 출발로 실격이에요.'],
+            lines: ['진행자가 시작하면 3, 2, 1 카운트다운이 나와요.', '빨간 화면이 노랗게 번쩍이는 순간 터치!', '번쩍이기 전에 누르면 부정 출발로 실격이에요.'],
             score: '빠른 순서로 100 · 70 · 50 · 참여 20',
             team: teamOn ? '팀원들의 평균 반응속도로 겨뤄요. (부정 출발은 1초로 계산)' : undefined,
           }
@@ -56,6 +56,23 @@ export function ruleOf(g: PublicGame, state: PublicState): Rule {
         ],
         score: '많이 누른 순서로 100 · 70 · 50 · 참여 20',
         team: teamOn ? '팀원들의 평균 연타로 겨뤄요.' : undefined,
+      }
+    case 'memory':
+      return {
+        lines: [
+          `처음 ${g.peekSec}초 동안 카드 25장을 다 보여 줘요. 잘 외우세요!`,
+          '카드가 뒤집히면 두 장씩 눌러 같은 그림 짝을 맞춰요.',
+          '💣 함정 카드를 누르면 2초 동안 못 눌러요!',
+          `모두 같은 배치예요. ${g.limitSec}초 안에 12쌍을 먼저 다 맞히면 승리!`,
+        ],
+        score: '빨리 다 맞힌 순서로 100 · 70 · 50 · 참여 20 (못 끝내면 맞힌 쌍 수로)',
+        team: teamOn ? '팀원들의 평균 기록으로 겨뤄요.' : undefined,
+      }
+    case 'order':
+      return {
+        lines: ['1부터 25까지 숫자가 섞여 있어요. 모두 같은 배치예요.', '1, 2, 3… 순서대로 빨리 눌러서 다 없애세요!', '틀린 숫자를 누르면 1초 동안 못 눌러요.'],
+        score: '빨리 끝낸 순서로 100 · 70 · 50 · 참여 20',
+        team: teamOn ? '팀원들의 평균 기록으로 겨뤄요.' : undefined,
       }
   }
 }

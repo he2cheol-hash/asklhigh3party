@@ -13,6 +13,8 @@ export const GAMES: Record<GameKind, { title: string; emoji: string; desc: strin
   who: { title: '우리 중에 누구?', emoji: '🙋', desc: '익명 투표 · 점수 없이 재미로' },
   anon: { title: '익명 답변 맞히기', emoji: '🕵️', desc: '이 답변, 누가 썼을까?' },
   race: { title: '달리기 경주', emoji: '🏁', desc: '연타해서 결승선까지' },
+  memory: { title: '같은 그림 찾기', emoji: '🃏', desc: '외워서 짝 맞추기 · 함정 카드 조심' },
+  order: { title: '1부터 25까지', emoji: '🔢', desc: '숫자를 순서대로 빨리 누르기' },
 }
 
 export const TELEPATHY_QUESTIONS = [
