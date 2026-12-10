@@ -404,13 +404,20 @@ function GameControls({ room, pub, mutate }: { room: Room; pub: PublicState; mut
   const info = GAMES[g.kind]
   const [again, setAgain] = useState(false)
   const isResult = (g.kind === 'anon' && g.phase === 'done') || (g.kind !== 'anon' && g.phase === 'result')
+  const step = `${g.id}:${g.phase}:${g.kind === 'anon' ? g.idx : ''}`
+  const safe: Mutate = (fn) =>
+    mutate((r) => {
+      const rg = r.game
+      if (!rg || `${rg.id}:${rg.phase}:${rg.kind === 'anon' ? rg.idx : ''}` !== step) return false
+      return fn(r)
+    })
   const close = (label: string, confirmText?: string) => (
     <button
       className={`btn btn-pink w-full ${allIn ? 'pulse-ring' : ''}`}
       onClick={() => {
         if (confirmText && !window.confirm(confirmText)) return
         if (!confirmText && !hostAnswered && !window.confirm('진행자님은 아직 답을 안 냈어요. 그래도 마감할까요?')) return
-        mutate((r) => toResult(r))
+        safe((r) => toResult(r))
       }}
     >
       {label}
@@ -440,7 +447,7 @@ function GameControls({ room, pub, mutate }: { room: Room; pub: PublicState; mut
         body = close(allIn ? `모두 투표 · 결과 공개 (${count})` : `투표 마감하고 공개 (${count} 투표)`)
         break
       case 'anon':
-        body = <AnonControls room={room} mutate={mutate} count={count} allIn={allIn} hostAnswered={hostAnswered} />
+        body = <AnonControls room={room} mutate={safe} count={count} allIn={allIn} hostAnswered={hostAnswered} />
         break
     }
   } else if (again) {
@@ -448,7 +455,7 @@ function GameControls({ room, pub, mutate }: { room: Room; pub: PublicState; mut
   } else {
     body = (
       <div className="grid grid-cols-2 gap-2">
-        <button className="btn btn-primary" onClick={() => (g.kind === 'nunchi' || g.kind === 'race' ? mutate((r) => startGame(r, g.kind, { teamMode: g.teamMode, skipIntro: true })) : setAgain(true))}>
+        <button className="btn btn-primary" onClick={() => (g.kind === 'nunchi' || g.kind === 'race' ? safe((r) => startGame(r, g.kind, { teamMode: g.teamMode, skipIntro: true })) : setAgain(true))}>
           한 판 더
         </button>
         <button className="btn btn-ghost" onClick={() => mutate((r) => setView(r, 'lobby'))}>

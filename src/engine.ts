@@ -454,7 +454,9 @@ export function handleAction(room: Room, a: Action, now = Date.now()): boolean {
     if (!name) return false
     const existing = playerById(room, a.id)
     if (existing) {
-      existing.name = name
+      let unique = name
+      for (let i = 2; room.players.some((p) => p !== existing && p.name === unique); i++) unique = `${name}${i}`
+      existing.name = unique
       existing.role = a.role
       existing.lastSeen = now
       return true
@@ -497,6 +499,8 @@ export function handleAction(room: Room, a: Action, now = Date.now()): boolean {
     case 'speed':
       if (g.phase !== 'play' || p.id in g.results) return false
       g.results[p.id] = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null
+      // 연타는 사람이 낼 수 있는 속도(초당 25번)까지만 인정
+      if (g.sub === 'tap' && g.results[p.id] != null) g.results[p.id] = Math.min(g.results[p.id]!, g.seconds * 25)
       break
     case 'telepathy': {
       const text = typeof v === 'string' ? v.trim().slice(0, 20) : ''
@@ -620,6 +624,7 @@ export function toPublic(room: Room, now = Date.now()): PublicState {
     view: room.view,
     game: room.game ? publicGame(room.game) : null,
     hostPlayerId: room.hostPlayerId,
+    gameCommitted: !!room.game?.committed,
     sentAt: now,
   }
 }

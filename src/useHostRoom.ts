@@ -27,6 +27,7 @@ export function useHostRoom(code: string, allowBots: boolean) {
   const timer = useRef<number | null>(null)
 
   const flush = useCallback(() => {
+    if (timer.current != null) window.clearTimeout(timer.current)
     timer.current = null
     if (supersededRef.current) return
     lastSent.current = Date.now()
@@ -36,7 +37,7 @@ export function useHostRoom(code: string, allowBots: boolean) {
   const schedule = useCallback(() => {
     if (timer.current != null) return
     const g = roomRef.current.game
-    const gap = g?.kind === 'race' && g.phase === 'play' ? 500 : 200
+    const gap = g?.kind === 'race' && g.phase === 'play' ? 500 : 300
     timer.current = window.setTimeout(flush, Math.max(0, lastSent.current + gap - Date.now()))
   }, [flush])
 
@@ -85,10 +86,10 @@ export function useHostRoom(code: string, allowBots: boolean) {
   // 3초마다: 접속 상태 갱신 + 늦게 들어온 사람을 위해 전체 상태 다시 보내기
   useEffect(() => {
     const id = window.setInterval(() => {
+      // mutate가 전송을 예약하므로 여기서 따로 flush하지 않는다 (예전엔 3초마다 두 번씩 나갔음)
       mutate((r) => {
         autoAdvance(r)
       })
-      flush()
     }, 3000)
     return () => window.clearInterval(id)
   }, [mutate, flush])

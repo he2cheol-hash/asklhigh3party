@@ -528,17 +528,18 @@ export function RaceView({ ctx, g }: { ctx: PlayCtx; g: G<'race'> }) {
   return (
     <div>
       {track}
-      {meId ? <RaceTapper key={g.id} gameId={g.id} send={ctx.sendTaps} /> : <p className="font-display mt-6 text-center text-2xl text-ink/80">달리는 중!</p>}
+      {meId ? <RaceTapper key={g.id} gameId={g.id} send={ctx.sendTaps} initial={g.taps[meId] ?? 0} /> : <p className="font-display mt-6 text-center text-2xl text-ink/80">달리는 중!</p>}
     </div>
   )
 }
 
-function RaceTapper({ gameId, send }: { gameId: string; send: (id: string, n: number) => void }) {
-  const [startAt] = useState(() => Date.now() + 3000)
+function RaceTapper({ gameId, send, initial }: { gameId: string; send: (id: string, n: number) => void; initial: number }) {
+  // 중간에 새로고침한 경우: 이미 달린 만큼부터 이어서, 카운트다운 없이
+  const [startAt] = useState(() => (initial > 0 ? 0 : Date.now() + 3000))
   const left = useCountdown(startAt)
-  const [count, setCount] = useState(0)
-  const countRef = useRef(0)
-  const sentRef = useRef(0)
+  const [count, setCount] = useState(initial)
+  const countRef = useRef(initial)
+  const sentRef = useRef(initial)
   useEffect(() => {
     const id = window.setInterval(() => {
       if (countRef.current !== sentRef.current) {
@@ -579,6 +580,30 @@ function RaceTrack({ state, g, meId }: { state: PublicState; g: G<'race'>; meId:
     const me = all.find((l) => l.key === meId)
     if (me && !top.includes(me)) top.push(me)
     lanes.push(...top)
+  }
+  const pct = (v: number) => Math.min(100, v * 100)
+  const bar = (l: (typeof lanes)[number], h: string, emoji: string) => (
+    <div className={`relative ${h} min-w-0 flex-1 overflow-hidden rounded-xl border border-ink bg-white`} style={{ backgroundImage: 'repeating-conic-gradient(#17141f 0 25%, #fff 0 50%)', backgroundSize: '10px 10px', backgroundRepeat: 'repeat-y', backgroundPosition: 'right' }}>
+      <div className="absolute inset-y-0 left-0 transition-all duration-500" style={{ width: `${pct(l.value)}%`, background: l.color, opacity: 0.85, borderRight: '2px solid #17141f' }} />
+      <span className={`absolute top-1/2 ${emoji} transition-all duration-500`} style={{ left: `calc(${pct(l.value)}% - ${pct(l.value) * 0.3}px)`, transform: 'translateY(-50%) scaleX(-1)' }}>
+        {l.runner}
+      </span>
+    </div>
+  )
+  // 달리는 중에는 한 줄짜리 얇은 레인으로: 아래 "달려!" 버튼이 화면 안에 들어오게
+  if (g.phase !== 'result') {
+    return (
+      <div className="card space-y-1.5 p-3">
+        {lanes.map((l) => (
+          <div key={l.key} className="flex items-center gap-2">
+            <span className="font-display w-14 shrink-0 truncate text-sm" style={{ color: l.color }}>
+              {l.label}
+            </span>
+            {bar(l, 'h-7', 'text-xl')}
+          </div>
+        ))}
+      </div>
+    )
   }
   return (
     <div className="card space-y-2">

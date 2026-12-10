@@ -133,7 +133,7 @@ function usePlayCtx(storeKey: string, state: PublicState | null, meId: string | 
   })
   const stateRef = useRef(state)
   stateRef.current = state
-  const pending = useRef<{ key: string; action: Action } | null>(null)
+  const pending = useRef<{ key: string; action: Action; edit: boolean } | null>(null)
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -145,7 +145,11 @@ function usePlayCtx(storeKey: string, state: PublicState | null, meId: string | 
         return
       }
       if ('submitted' in s.game && s.game.submitted.includes(meId)) {
-        pending.current = null
+        // 처음 제출은 반영된 게 확실하지만, 수정은 반영됐는지 알 수 없으니 한 번 더 보낸다
+        if (p.edit) {
+          p.edit = false
+          void send(p.action)
+        } else pending.current = null
         return
       }
       void send(p.action)
@@ -167,7 +171,7 @@ function usePlayCtx(storeKey: string, state: PublicState | null, meId: string | 
         return next
       })
       const action: Action = { t: 'submit', id: meId, gameId: s.game.id, key, value }
-      pending.current = { key, action }
+      pending.current = { key, action, edit: 'submitted' in s.game && s.game.submitted.includes(meId) }
       void send(action)
     },
     [meId, send, storeKey],
@@ -318,6 +322,27 @@ function TvApp({ code }: { code: string }) {
 
 // ── 진행자 ──────────────────────────────────────────────
 
+// 결과 화면에서 진행 버튼이 화면 아래에 있을 때만 보이는 바로가기
+function JumpToControls() {
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    const el = document.getElementById('host-controls')
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => setHidden(e.isIntersecting || e.boundingClientRect.top < 0))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  if (hidden) return null
+  return (
+    <button
+      className="btn btn-primary fixed right-4 bottom-4 z-40 px-4 py-2 text-base"
+      onClick={() => document.getElementById('host-controls')?.scrollIntoView()}
+    >
+      진행 버튼 ↓
+    </button>
+  )
+}
+
 function HostApp({ code }: { code: string }) {
   const allowBots = useLocalMode() || params.has('bots')
   const { room, mutate, connected, superseded, addBots } = useHostRoom(code, allowBots)
@@ -337,6 +362,7 @@ function HostApp({ code }: { code: string }) {
   const phase = g ? ('phase' in g ? g.phase : '') : ''
   const playing =
     !!room.hostPlayerId && room.view === 'game' && !!g && !g.intro && phase !== 'review'
+  const showJump = playing && ['result', 'reveal', 'done'].includes(phase)
   const playKey = playing ? `${g?.id}:${phase}` : ''
   useEffect(() => {
     if (playKey) window.scrollTo({ top: 0 })
@@ -371,6 +397,8 @@ function HostApp({ code }: { code: string }) {
             진행 버튼
             <span className="h-0.5 flex-1 bg-ink/20" />
           </div>
+          <div id="host-controls" className="scroll-mt-4" />
+          {showJump && <JumpToControls />}
           <HostPanel room={room} pub={pub} mutate={mutate} addBots={allowBots ? addBots : undefined} />
         </>
       ) : (
@@ -418,10 +446,24 @@ function TakeoverApp({ code }: { code: string }) {
       hostPlayerId: null,
       used: {},
     }
+    // 원래 진행자 폰이 결과 화면에서 꺼졌다면, 아직 안 더해진 그 판 점수를 더해 준다
+    const g = state.game
+    const awards = g && 'awards' in g ? g.awards : undefined
+    if (awards && !state.gameCommitted) {
+      for (const [pid, pts] of Object.entries(awards.ind)) {
+        const p = room.players.find((x) => x.id === pid)
+        if (p) p.score += pts
+      }
+      awards.team.forEach((pts, i) => {
+        if (i < room.teamScores.length) room.teamScores[i] += pts
+      })
+    }
     localStorage.setItem(`party-room-${code}`, JSON.stringify(room))
     location.search = `?host=${code}`
   }
-  const top = state ? [...state.players].sort((a, b) => b.score - a.score).slice(0, 5) : []
+  const pg = state?.game
+  const pend = pg && 'awards' in pg && pg.awards && !state?.gameCommitted ? pg.awards.ind : {}
+  const top = state ? state.players.map((p) => ({ ...p, score: p.score + (pend[p.id] ?? 0) })).sort((a, b) => b.score - a.score).slice(0, 5) : []
   return (
     <Shell>
       <LocalBanner />

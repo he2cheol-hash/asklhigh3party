@@ -150,6 +150,8 @@ export interface PublicState {
   view: View
   game: PublicGame | null
   hostPlayerId: string | null
+  /** 결과 화면의 점수가 아직 실제 점수에 안 더해졌으면 false (이어받기용) */
+  gameCommitted?: boolean
   sentAt: number
 }
 
