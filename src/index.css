@@ -1,0 +1,229 @@
+@import 'tailwindcss';
+
+/*
+ * 팝 코믹: 크림색 종이 + 굵은 검정 테두리 + 쨍한 원색 + 만화식 그림자.
+ * 제목은 검은고딕(Black Han Sans), 본문은 Pretendard.
+ */
+@theme {
+  --font-display: 'Black Han Sans', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --font-body: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --color-bg: #fff6e0;
+  --color-ink: #17141f;
+  --color-panel: #ffffff;
+  --color-line: #17141f;
+  --color-neon: #2f6bff;
+  --color-pink: #ff4f2e;
+  --color-gold: #ffd23f;
+  --color-hot: #e5531a;
+  --color-mint: #22c55e;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-body);
+  font-weight: 500;
+  word-break: keep-all;
+  font-feature-settings: 'tnum' 1;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  /* 만화 인쇄 망점 */
+  background-image: radial-gradient(rgba(23, 20, 31, 0.09) 1.2px, transparent 1.3px);
+  background-size: 14px 14px;
+  background-attachment: fixed;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* 테두리는 기본 2px: 만화 칸 느낌 */
+.border {
+  border-width: 2px;
+}
+
+@layer components {
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.eyebrow {
+  @apply inline-block -rotate-2 border-2 border-ink bg-gold px-2 py-0.5 text-xs font-extrabold tracking-[0.12em] text-ink uppercase;
+}
+
+.grad-text {
+  @apply inline-block -rotate-2 border-[3px] border-ink bg-pink px-3 text-white;
+  box-shadow: 5px 5px 0 var(--color-ink);
+}
+
+.btn {
+  @apply rounded-xl border-[2.5px] border-ink px-5 py-3 text-lg font-extrabold tracking-tight text-ink transition-[transform,box-shadow] duration-75 disabled:opacity-40;
+  box-shadow: 4px 4px 0 var(--color-ink);
+}
+.btn:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 var(--color-ink);
+}
+.btn-primary {
+  @apply bg-gold;
+}
+.btn-pink {
+  @apply bg-pink text-white;
+}
+.btn-ghost {
+  @apply bg-white;
+}
+.card {
+  @apply rounded-2xl border-[2.5px] border-ink bg-white p-4;
+  box-shadow: 5px 5px 0 var(--color-ink);
+}
+.input {
+  @apply w-full rounded-xl border-[2.5px] border-ink bg-white px-4 py-3 text-lg font-bold text-ink outline-none placeholder:font-normal placeholder:text-ink/35 focus:bg-gold/20;
+}
+
+/* 누르는 큰 버튼(연타·반응속도) */
+.press {
+  border: 3px solid var(--color-ink);
+  box-shadow: 0 8px 0 var(--color-ink);
+  transition: transform 60ms, box-shadow 60ms;
+}
+.press:active {
+  transform: translateY(8px);
+  box-shadow: 0 0 0 var(--color-ink);
+}
+
+}
+
+@keyframes pop {
+  0% { transform: scale(0.6) rotate(-4deg); opacity: 0; }
+  70% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.pop {
+  animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(255, 79, 46, 0.6), 4px 4px 0 var(--color-ink); }
+  100% { box-shadow: 0 0 0 16px rgba(255, 79, 46, 0), 4px 4px 0 var(--color-ink); }
+}
+.pulse-ring {
+  animation: pulse-ring 1.2s ease-out infinite;
+}
+
+/* 도장 쾅! */
+@keyframes stamp {
+  0% { transform: scale(3) rotate(-14deg); opacity: 0; }
+  55% { transform: scale(0.92) rotate(-8deg); opacity: 1; }
+  75% { transform: scale(1.05) rotate(-8deg); }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+.stamp {
+  animation: stamp 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-6px, 2px) rotate(-1deg); }
+  40% { transform: translate(6px, -2px) rotate(1deg); }
+  60% { transform: translate(-4px, 1px); }
+  80% { transform: translate(4px, -1px); }
+}
+.shake {
+  animation: shake 0.4s ease-in-out;
+}
+
+@keyframes wobble {
+  0%, 100% { transform: rotate(-3deg) scale(1); }
+  50% { transform: rotate(3deg) scale(1.08); }
+}
+.wobble {
+  animation: wobble 0.35s ease-in-out infinite;
+}
+
+/* 만화 폭발 배경(집중선) */
+@layer components {
+.burst {
+  background: repeating-conic-gradient(from 0deg, #ffd23f 0deg 10deg, #ffe98a 10deg 20deg);
+}
+}
+
+@keyframes confetti-fall {
+  0% { transform: translateY(-10vh) rotate(0deg); }
+  100% { transform: translateY(110vh) rotate(540deg); }
+}
+.confetti {
+  position: fixed;
+  top: 0;
+  width: 9px;
+  height: 14px;
+  border: 2px solid var(--color-ink);
+  animation: confetti-fall linear infinite;
+  pointer-events: none;
+  z-index: 50;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.blink {
+  animation: blink 1.4s ease-in-out infinite;
+}
+
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::after {
+  content: ' ▾';
+  opacity: 0.5;
+}
+details[open] > summary::after {
+  content: ' ▴';
+}
+
+/* TV 화면: 폭에 따라 전체 글자 크기를 키운다 */
+html.tv {
+  font-size: clamp(16px, 1.35vw, 28px);
+}
+
+/* 만화 숫자: 흰 글자 + 검정 외곽선 + 그림자 */
+@layer components {
+  .comic-num {
+    color: #fff;
+    -webkit-text-stroke: 0.07em var(--color-ink);
+    paint-order: stroke fill;
+    text-shadow: 0.08em 0.08em 0 var(--color-ink);
+  }
+}
+
+/*
+ * 읽기 쉬움 규칙
+ * - 검은고딕(Black Han Sans)은 획이 뭉쳐서 작은 글씨에 약하다: 20px 미만은 Pretendard 굵게로 바꾼다.
+ * - 작은 글씨는 너무 얇지 않게 최소 600.
+ */
+@layer utilities {
+  .font-display:is(.text-xs, .text-sm, .text-base, .text-lg, .text-xl) {
+    font-family: var(--font-body);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .text-xs,
+  .text-sm {
+    font-weight: 600;
+  }
+}
