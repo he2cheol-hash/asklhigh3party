@@ -110,6 +110,7 @@ function PeopleTab({ room, pub, mutate, addBots, onDone }: { room: Room; pub: Pu
   return (
     <>
       <JoinInfo code={room.code} />
+      {!room.hostPlayerId && <HostJoin mutate={mutate} />}
 
       <div className="card space-y-3">
         <div className="flex items-baseline justify-between">
@@ -141,11 +142,10 @@ function PeopleTab({ room, pub, mutate, addBots, onDone }: { room: Room; pub: Pu
       )}
 
       <button className="w-full py-1 text-sm font-bold text-ink/75" onClick={() => setMore(!more)}>
-        {more ? '접기 ▴' : '진행자 참가 · 진행 가이드 · 기타 ▾'}
+        {more ? '접기 ▴' : '진행 가이드 · 기타 ▾'}
       </button>
       {more && (
         <div className="space-y-3">
-          {!room.hostPlayerId && <HostJoin mutate={mutate} />}
           <HostGuide />
           {(room.banned ?? []).length > 0 && (
             <button className="btn btn-ghost w-full py-2 text-base" onClick={() => mutate((r) => { r.banned = [] })}>
@@ -312,17 +312,17 @@ function HostJoin({ mutate }: { mutate: Mutate }) {
         })
       }}
     >
-      <p className="font-display text-xl">진행자도 같이 하기</p>
-      <p className="text-sm text-ink/75">참가하면 이 폰에도 문제와 버튼이 같이 나와요. (진행만 하려면 건너뛰세요)</p>
+      <p className="font-display text-lg">진행자도 같이 게임하기</p>
+      <p className="text-sm text-ink/75">이름을 넣으면 이 폰 아래쪽에 참가자와 같은 게임 화면이 나와요.</p>
       <div className="flex gap-2">
-        <input className="input py-2 text-lg" maxLength={10} placeholder="내 이름" value={name} onChange={(e) => setName(e.target.value)} />
-        <select className="input w-32 py-2 text-lg" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+        <input className="input min-w-0 flex-1 py-2 text-lg" maxLength={10} placeholder="내 이름" value={name} onChange={(e) => setName(e.target.value)} />
+        <select className="input w-auto shrink-0 px-2 py-2 text-base" value={role} onChange={(e) => setRole(e.target.value as Role)}>
           <option value="teacher">선생님</option>
           <option value="student">학생</option>
         </select>
       </div>
-      <button className="btn btn-ghost w-full py-2 text-lg" disabled={!name.trim()}>
-        참가
+      <button className="btn btn-primary w-full py-2 text-lg" disabled={!name.trim()}>
+        나도 참가
       </button>
     </form>
   )
